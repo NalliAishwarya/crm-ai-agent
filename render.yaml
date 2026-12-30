@@ -1,0 +1,16 @@
+# Render Blueprint: tells Render how to build and run this app.
+# Render reads this file when you choose New → Blueprint and pick this repo.
+services:
+  - type: web
+    name: crm-ai-agent
+    runtime: node
+    plan: free
+    buildCommand: npm ci --include=dev   # tsx (a dev dependency) runs our TypeScript
+    startCommand: npm start
+    healthCheckPath: /health
+    autoDeploy: true                     # every push to main redeploys
+    envVars:
+      - key: GEMINI_API_KEY
+        sync: false                      # secret: Render asks you for it, it is never stored in git
+      - key: GEMINI_MODEL
+        value: gemini-3.5-flash-lite

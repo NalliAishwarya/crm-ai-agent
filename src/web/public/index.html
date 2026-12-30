@@ -1,0 +1,350 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>CRM Assistant Agent</title>
+<style>
+  :root {
+    --bg: #f5f6f8; --panel: #ffffff; --ink: #1c2430; --muted: #6b7686; --line: #e3e6eb;
+    --accent: #0f766e; --accent-soft: #e6f4f2; --user: #1f3a5f; --ok: #15803d; --err: #b42318; --err-soft: #fdecea;
+    --mono: ui-monospace, "Cascadia Code", Consolas, monospace;
+  }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; margin: 0; }
+  body { font: 15px/1.5 system-ui, "Segoe UI", Roboto, sans-serif; color: var(--ink); background: var(--bg);
+         display: flex; flex-direction: column; }
+
+  header { display: flex; align-items: center; gap: 16px; padding: 12px 20px; background: var(--panel);
+           border-bottom: 1px solid var(--line); }
+  header h1 { font-size: 17px; margin: 0; }
+  header .sub { color: var(--muted); font-size: 13px; }
+  header .spacer { flex: 1; }
+  .pill { font: 12px var(--mono); color: var(--muted); border: 1px solid var(--line); border-radius: 99px; padding: 2px 10px; }
+  button { font: inherit; cursor: pointer; }
+  .btn { border: 1px solid var(--line); background: var(--panel); border-radius: 8px; padding: 6px 12px; }
+  .btn:hover { border-color: var(--muted); }
+
+  main { flex: 1; display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); min-height: 0; }
+
+  /* Chat */
+  .chat { display: flex; flex-direction: column; min-height: 0; min-width: 0; border-right: 1px solid var(--line); }
+  .messages { flex: 1; overflow-y: auto; padding: 20px; display: flex; flex-direction: column; gap: 12px; }
+  .msg { max-width: 80%; padding: 10px 14px; border-radius: 14px; white-space: normal; word-wrap: break-word; }
+  .msg.user { align-self: flex-end; background: var(--user); color: #fff; border-bottom-right-radius: 4px; }
+  .msg.agent { align-self: flex-start; background: var(--panel); border: 1px solid var(--line); border-bottom-left-radius: 4px; }
+  .msg.error { align-self: flex-start; background: var(--err-soft); color: var(--err); border: 1px solid #f5c2bd; }
+  .msg.thinking { color: var(--muted); }
+  .dots::after { content: ""; animation: dots 1.2s steps(4) infinite; }
+  @keyframes dots { 0% { content: ""; } 25% { content: "."; } 50% { content: ".."; } 75% { content: "..."; } }
+
+  .welcome { color: var(--muted); font-size: 14px; background: var(--panel); border: 1px dashed var(--line);
+             border-radius: 12px; padding: 14px 16px; }
+  .welcome b { color: var(--ink); }
+
+  .examples { display: flex; flex-wrap: wrap; gap: 8px; padding: 0 20px 10px; }
+  .examples button { border: 1px solid var(--line); background: var(--panel);
+                     border-radius: 99px; padding: 5px 12px; font-size: 13px; color: var(--ink); }
+  .examples button:hover { border-color: var(--accent); color: var(--accent); }
+
+  form { display: flex; gap: 8px; padding: 12px 20px 16px; border-top: 1px solid var(--line); background: var(--panel); }
+  form input { flex: 1; font: inherit; padding: 10px 14px; border: 1px solid var(--line); border-radius: 10px; outline: none; }
+  form input:focus { border-color: var(--accent); }
+  form button { background: var(--accent); color: #fff; border: 0; border-radius: 10px; padding: 0 18px; font-weight: 600; }
+  form button:disabled, form input:disabled { opacity: .55; cursor: default; }
+  .counter { padding: 0 20px 10px; color: var(--muted); font-size: 12px; background: var(--panel); }
+
+  /* Side panel */
+  .side { display: flex; flex-direction: column; min-height: 0; overflow-y: auto; padding: 16px 20px; gap: 18px; }
+  .side h2 { font-size: 12px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); margin: 0 0 8px; }
+  .empty { color: var(--muted); font-size: 13px; }
+
+  .turn { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; margin-bottom: 10px; }
+  .turn.latest { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+  .turn .q { font-size: 13px; color: var(--muted); margin-bottom: 6px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .call { display: grid; grid-template-columns: 18px 1fr; gap: 2px 6px; padding: 6px 0; border-top: 1px solid var(--line); }
+  .call:first-of-type { border-top: 0; }
+  .call .icon { font-weight: 700; }
+  .call .icon.ok { color: var(--ok); } .call .icon.bad { color: var(--err); }
+  .call .name { font: 600 13px var(--mono); }
+  .call .args { grid-column: 2; font: 12px var(--mono); color: var(--muted); word-break: break-word; }
+  .call .result { grid-column: 2; font-size: 13px; }
+  .call .result.bad { color: var(--err); }
+  .noTools { font-size: 13px; color: var(--muted); padding: 4px 0; }
+  .stats { margin-top: 6px; font: 12px var(--mono); color: var(--muted); }
+
+  .tabs { display: flex; gap: 4px; margin-bottom: 8px; }
+  .tabs button { border: 1px solid var(--line); background: var(--panel); border-radius: 8px; padding: 3px 10px; font-size: 13px; }
+  .tabs button.active { background: var(--ink); color: #fff; border-color: var(--ink); }
+  table { width: 100%; border-collapse: collapse; background: var(--panel); border: 1px solid var(--line); border-radius: 10px;
+          overflow: hidden; font-size: 13px; }
+  th, td { text-align: left; padding: 6px 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { font-weight: 600; color: var(--muted); font-size: 12px; background: #fafbfc; }
+  tr:last-child td { border-bottom: 0; }
+  tr.changed td { background: #fff7d6; transition: background 2s; }
+  .stage { font-size: 12px; padding: 1px 8px; border-radius: 99px; background: var(--accent-soft); color: var(--accent); white-space: nowrap; }
+  .stage.Won { background: #dcfce7; color: var(--ok); } .stage.Lost { background: var(--err-soft); color: var(--err); }
+
+  @media (max-width: 860px) {
+    main { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(70vh, 1fr) auto; }
+    .examples { flex-wrap: nowrap; overflow-x: auto; }
+    .examples button { flex: none; white-space: nowrap; }
+    .chat { border-right: 0; border-bottom: 1px solid var(--line); }
+    header .sub, header .pill { display: none; }
+  }
+</style>
+</head>
+<body>
+<header>
+  <div>
+    <h1>CRM Assistant Agent</h1>
+    <div class="sub">Update a CRM in plain English · Gemini + MCP tools</div>
+  </div>
+  <div class="spacer"></div>
+  <span class="pill" id="model">connecting…</span>
+  <button class="btn" id="reset" title="Fresh CRM and a new conversation">Reset demo</button>
+</header>
+
+<main>
+  <section class="chat">
+    <div class="messages" id="messages">
+      <div class="welcome">
+        This is a <b>private sandbox CRM</b> with 5 sample leads (including two <b>Ravis</b>). Tell the agent what
+        happened on a call and it will update the CRM. Every tool it uses shows up on the right.
+        It can't delete anything, and it asks before risky changes like marking a deal Won.
+      </div>
+    </div>
+    <div class="examples" id="examples"></div>
+    <form id="form" autocomplete="off">
+      <input id="input" placeholder="e.g. Called Priya Sharma, 10 mins, she's interested" maxlength="500" disabled />
+      <button id="send" disabled>Send</button>
+    </form>
+    <div class="counter" id="counter"></div>
+  </section>
+
+  <aside class="side">
+    <div>
+      <h2>What the agent did</h2>
+      <div id="activity"><div class="empty">Each message's tool calls will appear here.</div></div>
+    </div>
+    <div>
+      <h2>Your CRM</h2>
+      <div class="tabs" id="tabs">
+        <button data-tab="leads" class="active">Leads</button>
+        <button data-tab="calls">Calls</button>
+        <button data-tab="tasks">Tasks</button>
+      </div>
+      <div id="crm"></div>
+    </div>
+  </aside>
+</main>
+
+<script>
+const EXAMPLES = [
+  "Log a 5 minute call with Ravi, he's interested",
+  "Called Priya Sharma, 8 mins, she's keen. Move her to Negotiation and remind me Friday 11 am",
+  "Tried Sneha Reddy 5 mins ago, didn't pick up",
+  "Mark Priya Sharma as Won",
+  "Delete Sneha Reddy's lead",
+  "What's the latest with Ravi Kumar?",
+];
+
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+const ist = (iso) => new Date(iso).toLocaleString("en-IN", { timeZone: "Asia/Kolkata", weekday: "short", day: "numeric", month: "short", hour: "numeric", minute: "2-digit" });
+
+let sessionId = sessionStorage.getItem("crmSession");
+let crm = { leads: [], calls: [], tasks: [] };
+let tab = "leads";
+let changedLeadIds = new Set();
+
+// ---------- API ----------
+async function api(path, body) {
+  const res = await fetch(path, body ? { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) } : {});
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw Object.assign(new Error(data.error || `Request failed (${res.status})`), { status: res.status });
+  return data;
+}
+
+async function startSession(oldId) {
+  const s = await api("/api/session", { sessionId: oldId });
+  sessionId = s.sessionId;
+  sessionStorage.setItem("crmSession", sessionId);
+  $("model").textContent = s.model;
+  setCounter(s.limit);
+}
+
+async function loadCrm() {
+  const before = new Map(crm.leads.map((l) => [l.id, `${l.stage}|${l.calls}|${l.open_tasks}`]));
+  crm = await api(`/api/leads?sessionId=${encodeURIComponent(sessionId)}`);
+  changedLeadIds = new Set(
+    before.size ? crm.leads.filter((l) => before.get(l.id) !== `${l.stage}|${l.calls}|${l.open_tasks}`).map((l) => l.id) : [],
+  );
+  renderCrm();
+}
+
+// ---------- chat ----------
+function addMessage(kind, html) {
+  const div = document.createElement("div");
+  div.className = `msg ${kind}`;
+  div.innerHTML = html;
+  $("messages").appendChild(div);
+  $("messages").scrollTop = $("messages").scrollHeight;
+  return div;
+}
+
+// Light formatting for the model's replies: **bold**, bullet lines, line breaks.
+function formatReply(text) {
+  return esc(text)
+    .replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>")
+    .replace(/^\s*[*-]\s+/gm, "• ")
+    .replace(/\n/g, "<br>");
+}
+
+function setBusy(busy) {
+  $("input").disabled = busy;
+  $("send").disabled = busy;
+  document.querySelectorAll("#examples button").forEach((b) => (b.disabled = busy));
+  if (!busy) $("input").focus();
+}
+
+function setCounter(left) {
+  $("counter").textContent = `${left} messages left in this demo session`;
+}
+
+async function send(text) {
+  text = text.trim();
+  if (!text) return;
+  $("input").value = "";
+  addMessage("user", esc(text));
+  const thinking = addMessage("agent thinking", '<span class="dots">Working</span>');
+  setBusy(true);
+  try {
+    const r = await api("/api/chat", { sessionId, message: text });
+    thinking.className = "msg agent";
+    thinking.innerHTML = formatReply(r.reply);
+    addActivity(text, r);
+    setCounter(r.messagesLeft);
+    await loadCrm();
+  } catch (e) {
+    thinking.className = "msg error";
+    thinking.textContent = e.message;
+  } finally {
+    setBusy(false);
+    $("messages").scrollTop = $("messages").scrollHeight;
+  }
+}
+
+// ---------- "What the agent did" ----------
+function summarize(call) {
+  const res = call.response || {};
+  if (!call.ok) {
+    const err = res.error?.error || res.error || {};
+    return { bad: true, text: `${err.code ? err.code + ": " : ""}${err.message || "failed"}` };
+  }
+  const r = res.result || {};
+  switch (call.name) {
+    case "find_lead":
+      return { text: r.count === 0 ? "No matches" : `${r.count} match${r.count > 1 ? "es" : ""}: ${r.leads.map((l) => l.name).join(", ")}` };
+    case "create_lead":
+      return { text: `Created lead #${r.id} (${r.phone})` };
+    case "log_call":
+      return { text: r.duplicate ? "Already logged (duplicate ignored)" : `Saved call #${r.call?.id}: ${r.call?.duration_minutes} min, ${r.call?.outcome}` };
+    case "update_stage":
+      return { text: r.changed ? `Stage ${r.old_stage} → ${r.new_stage}` : `Already ${r.new_stage}` };
+    case "create_task":
+      return { text: `Task #${r.id} due ${ist(r.due_at)}` };
+    case "get_lead_summary":
+      return { text: `${r.name}: ${r.stage}, ${r.recent_calls?.length ?? 0} calls, ${r.open_tasks?.length ?? 0} open tasks` };
+    default:
+      return { text: "Done" };
+  }
+}
+
+function formatArgs(args) {
+  return Object.entries(args || {}).map(([k, v]) => `${k}: ${typeof v === "string" ? v : JSON.stringify(v)}`).join(" · ");
+}
+
+function addActivity(text, r) {
+  const box = $("activity");
+  if (box.querySelector(".empty")) box.innerHTML = "";
+  box.querySelectorAll(".turn.latest").forEach((t) => t.classList.remove("latest"));
+
+  const calls = r.toolCalls.map((c) => {
+    const s = summarize(c);
+    return `<div class="call">
+      <span class="icon ${c.ok ? "ok" : "bad"}">${c.ok ? "✓" : "✗"}</span><span class="name">${esc(c.name)}</span>
+      <span class="args">${esc(formatArgs(c.args))}</span>
+      <span class="result ${s.bad ? "bad" : ""}">→ ${esc(s.text)}</span>
+    </div>`;
+  }).join("");
+
+  const div = document.createElement("div");
+  div.className = "turn latest";
+  div.innerHTML = `<div class="q" title="${esc(text)}">“${esc(text)}”</div>
+    ${calls || '<div class="noTools">No tools used, just a reply.</div>'}
+    <div class="stats">${r.steps} step${r.steps > 1 ? "s" : ""} · ${r.usage.inputTokens.toLocaleString()} in / ${r.usage.outputTokens.toLocaleString()} out tokens · ${(r.ms / 1000).toFixed(1)}s</div>`;
+  box.prepend(div);
+}
+
+// ---------- CRM tables ----------
+function renderCrm() {
+  const el = $("crm");
+  if (tab === "leads") {
+    el.innerHTML = `<table><tr><th>Lead</th><th>Stage</th><th>Calls</th><th>Tasks</th></tr>
+      ${crm.leads.map((l) => `<tr class="${changedLeadIds.has(l.id) ? "changed" : ""}">
+        <td>${esc(l.name)}<br><span style="color:var(--muted);font-size:12px">${esc(l.company || "")}</span></td>
+        <td><span class="stage ${esc(l.stage)}">${esc(l.stage)}</span></td><td>${l.calls}</td><td>${l.open_tasks}</td></tr>`).join("")}</table>`;
+    setTimeout(() => el.querySelectorAll("tr.changed").forEach((tr) => tr.classList.remove("changed")), 2500);
+  } else if (tab === "calls") {
+    el.innerHTML = crm.calls.length
+      ? `<table><tr><th>Lead</th><th>Call</th><th>Notes</th></tr>
+        ${crm.calls.map((c) => `<tr><td>${esc(c.name)}</td><td>${c.duration_minutes} min · ${esc(c.outcome)}</td><td>${esc(c.notes || "")}</td></tr>`).join("")}</table>`
+      : '<div class="empty">No calls yet.</div>';
+  } else {
+    el.innerHTML = crm.tasks.length
+      ? `<table><tr><th>Lead</th><th>Task</th><th>Due (IST)</th></tr>
+        ${crm.tasks.map((t) => `<tr><td>${esc(t.name)}</td><td>${esc(t.title)}</td><td>${esc(ist(t.due_at))}</td></tr>`).join("")}</table>`
+      : '<div class="empty">No open tasks yet.</div>';
+  }
+}
+
+// ---------- wiring ----------
+$("form").addEventListener("submit", (e) => { e.preventDefault(); send($("input").value); });
+
+$("examples").innerHTML = EXAMPLES.map((t) => `<button type="button">${esc(t)}</button>`).join("");
+$("examples").addEventListener("click", (e) => { if (e.target.tagName === "BUTTON") send(e.target.textContent); });
+
+$("tabs").addEventListener("click", (e) => {
+  if (e.target.tagName !== "BUTTON") return;
+  tab = e.target.dataset.tab;
+  document.querySelectorAll("#tabs button").forEach((b) => b.classList.toggle("active", b === e.target));
+  renderCrm();
+});
+
+$("reset").addEventListener("click", async () => {
+  setBusy(true);
+  await startSession(sessionId);
+  crm = { leads: [], calls: [], tasks: [] };
+  $("messages").querySelectorAll(".msg").forEach((m) => m.remove());
+  $("activity").innerHTML = '<div class="empty">Each message\'s tool calls will appear here.</div>';
+  await loadCrm();
+  setBusy(false);
+});
+
+(async function init() {
+  try {
+    // A refresh keeps the same sandbox's CRM data; if it expired, start a new one.
+    if (sessionId) {
+      try { await loadCrm(); } catch { sessionId = null; }
+    }
+    if (!sessionId) { await startSession(); await loadCrm(); }
+    if ($("model").textContent === "connecting…") $("model").textContent = "connected";
+    setBusy(false);
+  } catch (e) {
+    addMessage("error", esc("Couldn't start the demo: " + e.message));
+  }
+})();
+</script>
+</body>
+</html>

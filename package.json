@@ -1,0 +1,36 @@
+{
+  "name": "crm-ai-agent",
+  "version": "0.1.0",
+  "description": "AI assistant that updates a CRM from plain English, through an MCP server",
+  "type": "module",
+  "engines": {
+    "node": ">=22.13"
+  },
+  "scripts": {
+    "start": "node --import tsx src/web/server.ts",
+    "crm": "tsx watch src/crm/server.ts",
+    "seed": "tsx src/crm/seed.ts",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit",
+    "mcp": "tsx src/mcp/main.ts",
+    "mcp:demo": "tsx src/mcp/demo.ts",
+    "agent": "tsx src/agent/cli.ts",
+    "web": "tsx src/web/server.ts",
+    "eval": "tsx src/eval/run.ts",
+    "models": "tsx src/agent/models.ts"
+  },
+  "dependencies": {
+    "@google/genai": "^3.9.0",
+    "@modelcontextprotocol/sdk": "^1.32.2",
+    "dotenv": "^18.0.10",
+    "express": "^5.1.0",
+    "zod": "^3.25.0"
+  },
+  "devDependencies": {
+    "@types/express": "^5.0.0",
+    "@types/node": "^22.10.0",
+    "tsx": "^4.19.0",
+    "typescript": "^5.7.0",
+    "vitest": "^3.0.0"
+  }
+}
